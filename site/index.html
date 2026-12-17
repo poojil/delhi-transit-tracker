@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Delhi transit tracker</title>
-<meta name="claude:search" content="A Strava-style tracker for Delhi Metro and bus rides. Plan a trip across metro and DTC or cluster bus routes on a dark network map, log it live by GPS or after the ride, and turn any trip into a shareable sticker image with its route shape, distance and lines.">
+<meta name="claude:search" content="A Strava-style tracker for Delhi Metro and bus rides. Plan a trip across metro and DTC or cluster bus routes on a light street map, log it live by GPS or after the ride, and turn any trip into a shareable sticker image with its route shape, distance and lines.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f4f0,#121117);--panel:light-dark(#ffffff,#1b1a22);--ink:light-dark(#17161c,#f2f0f5);--mut:light-dark(#5e5b66,#a19dab);--line:light-dark(#e4e0d8,#2c2a35);--acc:#ff5a1f;--map:#0f0e14}
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f0,#121117);--panel:light-dark(#ffffff,#1b1a22);--ink:light-dark(#17161c,#f2f0f5);--mut:light-dark(#5e5b66,#a19dab);--line:light-dark(#e4e0d8,#2c2a35);--acc:#ff5a1f;--map:#f2efe9}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -69,7 +69,7 @@ dialog::backdrop{background:#000a}
 .dlg{padding:20px}
 .dlg h2{font-size:24px;margin-bottom:10px}
 #stk{width:100%;border-radius:12px;display:block;background:repeating-conic-gradient(#8883 0 25%,transparent 0 50%) 0 0/20px 20px}
-.load{position:absolute;inset:auto 0 0 0;padding:10px 14px;color:#fff;font-size:14px;background:#0009;z-index:999}
+.load{position:absolute;inset:auto 0 0 0;padding:10px 14px;color:#fff;font-size:14px;background:#000a;z-index:999}
 .leaflet-control-attribution{font-size:11px}
 @media(max-width:860px){.app{grid-template-columns:1fr;grid-template-rows:42vh auto;height:auto}#map{height:42vh}aside{border-left:0;overflow:visible}.pane{overflow:visible}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -114,7 +114,7 @@ dialog::backdrop{background:#000a}
 <dialog id="dlg"><div class="dlg">
  <h2 id="dt">Your sticker</h2>
  <canvas id="stk" width="1080" height="1080"></canvas>
- <div class="seg" role="group" aria-label="Sticker style"><button aria-pressed="true" data-s="dark">Dark card</button><button aria-pressed="false" data-s="clear">Transparent</button><button aria-pressed="false" data-s="light">Light card</button></div>
+ <div class="seg" role="group" aria-label="Sticker style"><button aria-pressed="true" data-s="map">Map card</button><button aria-pressed="false" data-s="dark">Dark card</button><button aria-pressed="false" data-s="clear">Transparent</button><button aria-pressed="false" data-s="light">Light card</button></div>
  <div class="actions" style="margin-top:12px"><button class="btn p" id="dl" type="button">Save PNG</button><button class="btn" id="del" type="button">Delete trip</button><button class="btn" id="cl" type="button">Close</button></div>
  <p class="hint" id="dmsg">If saving isn't offered here, right-click or long-press the image to save it.</p>
 </div></dialog>
@@ -129,11 +129,12 @@ const hav=(a,b,c,d)=>{const x=(c-a)*rad,y=(d-b)*rad,h=Math.sin(x/2)**2+Math.cos(
 const pathLen=p=>{let s=0;for(let i=1;i<p.length;i++)s+=hav(p[i-1][0],p[i-1][1],p[i][0],p[i][1]);return s};
 const fmtMin=m=>m<60?Math.round(m)+' min':Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-let D,S,RT,board,grid,names,mode='both',from=null,to=null,plan=null,trips=[],store=null,sty='dark',cur=null;
+let D,S,RT,board,grid,names,mode='both',from=null,to=null,plan=null,trips=[],store=null,sty='map',cur=null;
 
 /* map */
 const map=L.map('map',{preferCanvas:true,zoomControl:true,attributionControl:true}).setView([28.62,77.15],11);
 map.attributionControl.setPrefix('').addAttribution('Data: DMRC GTFS, DTC/DIMTS GTFS');
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
 const planL=L.layerGroup().addTo(map),pinL=L.layerGroup().addTo(map);
 
 /* tabs */
@@ -155,10 +156,9 @@ function init(){
  const g=new Map();S.forEach((s,i)=>{const k=s[3]+'|'+s[0].toLowerCase();if(!g.has(k))g.set(k,{n:s[0],m:s[3],i,c:0});g.get(k).c+=board[i].length/2});
  names=[...g.values()];
  // draw network
- const bus=[];RT.forEach(r=>{if(r.m===1)bus.push(r.s.map(i=>[S[i][1],S[i][2]]))});
- L.polyline(bus,{color:'#9aa3b5',weight:1,opacity:.16,interactive:false}).addTo(map);
- RT.filter(r=>r.m===0).sort((a,b)=>b.s.length-a.s.length).forEach(r=>{L.polyline(r.g&&r.g.length?r.g:r.s.map(i=>[S[i][1],S[i][2]]),{color:r.c,weight:3.5,opacity:.95,interactive:false}).addTo(map)});
- S.forEach((s,i)=>{if(s[3]===0)L.circleMarker([s[1],s[2]],{radius:3,color:'#0f0e14',weight:1.5,fillColor:'#fff',fillOpacity:1}).bindTooltip(s[0]).addTo(map)});
+ 
+ RT.filter(r=>r.m===0).sort((a,b)=>b.s.length-a.s.length).forEach(r=>{L.polyline(r.g&&r.g.length?r.g:r.s.map(i=>[S[i][1],S[i][2]]),{color:r.c,weight:3,opacity:.45,interactive:false}).addTo(map)});
+ S.forEach((s,i)=>{if(s[3]===0)L.circleMarker([s[1],s[2]],{radius:2.5,color:'#666',weight:1,fillColor:'#fff',fillOpacity:.9}).bindTooltip(s[0]).addTo(map)});
  $('load').hidden=true;
 }
 
@@ -177,7 +177,7 @@ function setupSearch(id){
 }
 setupSearch('from');setupSearch('to');
 function setPt(id,p){if(id==='from')from=p;else to=p;$(id).value=p.n;drawPins();if(from&&to)run()}
-function drawPins(){pinL.clearLayers();[[from,'#fff'],[to,'#ff5a1f']].forEach(([p,c])=>{if(p)L.circleMarker([p.lat,p.lon],{radius:8,color:'#0f0e14',weight:3,fillColor:c,fillOpacity:1}).addTo(pinL)})}
+function drawPins(){pinL.clearLayers();[[from,'#2e9e46'],[to,'#e2231a']].forEach(([p,c])=>{if(p)L.circleMarker([p.lat,p.lon],{radius:9,color:'#fff',weight:3,fillColor:c,fillOpacity:1}).addTo(pinL)})}
 map.on('click',e=>{if(!S)return;const n=nearest(e.latlng.lat,e.latlng.lng);const nm=n?'Near '+S[n[0]][0]:'Map point';const p={lat:e.latlng.lat,lon:e.latlng.lng,n:nm};if(!from||to){to=null;$('to').value='';planL.clearLayers();$('res').innerHTML='';setPt('from',p)}else setPt('to',p)});
 $('swap').onclick=()=>{[from,to]=[to,from];$('from').value=from?from.n:'';$('to').value=to?to.n:'';drawPins();if(from&&to)run()};
 $('go').onclick=()=>{if(from&&to)run();else $('phint').textContent='Pick both a From and a To first.'};
@@ -240,7 +240,7 @@ function legHTML(l){
 function drawPlan(){
  planL.clearLayers();
  if(!plan){$('res').innerHTML='<p class="note">No route found within walking distance of these points. Try another mode or a nearby stop.</p>';return}
- plan.legs.forEach(l=>{const o=l.k==='walk'?{color:'#fff',weight:3,dashArray:'4 6',opacity:.9}:{color:l.c,weight:7,opacity:1};L.polyline(l.path,{color:'#0f0e14',weight:(o.weight+4),opacity:.8}).addTo(planL);L.polyline(l.path,o).addTo(planL)});
+ plan.legs.forEach(l=>{const o=l.k==='walk'?{color:'#444',weight:3,dashArray:'2 7',opacity:.9}:{color:l.c,weight:7,opacity:1};L.polyline(l.path,{color:'#fff',weight:(o.weight+5),opacity:1}).addTo(planL);L.polyline(l.path,o).addTo(planL)});
  map.fitBounds(L.latLngBounds(plan.path),{padding:[30,30]});
  const rides=plan.legs.filter(l=>l.k==='ride');
  $('res').innerHTML=`<div class="sum"><div><b>${fmtMin(plan.min)}</b><span>door to door</span></div><div><b>${(plan.m/1000).toFixed(1)}</b><span>km</span></div><div><b>${Math.max(rides.length-1,0)}</b><span>transfer${rides.length===2?'':'s'}</span></div></div>
@@ -281,36 +281,59 @@ function renderTrips(){
  $('store').textContent=store?'Trips are saved to your Claude account and this browser.':'Trips are saved in this browser.';
 }
 function proj(path,x,y,w,h){const la=path.map(p=>p[0]),lo=path.map(p=>p[1]);const a=Math.min(...la),b=Math.max(...la),c=Math.min(...lo),d=Math.max(...lo);const k=Math.cos(((a+b)/2)*rad);const sw=(d-c)*k||1e-4,sh=(b-a)||1e-4;const s=Math.min(w/sw,h/sh);const ox=x+(w-sw*s)/2,oy=y+(h-sh*s)/2;return p=>[ox+(p[1]-c)*k*s,oy+(b-p[0])*s]}
-function mini(cv,t){const g=cv.getContext('2d');g.fillStyle='#0f0e14';g.fillRect(0,0,128,128);if(t.path.length<2)return;const f=proj(t.path,16,16,96,96);g.lineWidth=6;g.lineCap=g.lineJoin='round';g.strokeStyle='#ff5a1f';g.beginPath();t.path.forEach((p,i)=>{const [x,y]=f(p);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
+function mini(cv,t){const g=cv.getContext('2d');g.fillStyle='#f2efe9';g.fillRect(0,0,128,128);if(t.path.length<2)return;const f=proj(t.path,16,16,96,96);g.lineWidth=6;g.lineCap=g.lineJoin='round';g.strokeStyle='#e2231a';g.beginPath();t.path.forEach((p,i)=>{const [x,y]=f(p);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
 
 /* sticker */
-function drawSticker(t){
- const cv=$('stk'),g=cv.getContext('2d'),W=1080,H=1080;g.clearRect(0,0,W,H);
- const dark=sty!=='light',fg=dark?'#ffffff':'#17161c',mut=dark?'#b9b4c4':'#5e5b66';
- if(sty!=='clear'){g.fillStyle=dark?'#141219':'#fbfaf7';g.beginPath();g.roundRect(0,0,W,H,64);g.fill()}
- const f=proj(t.path,140,150,800,520);
- const pts=t.path.map(f),segs=t.segs||[{c:'#ff5a1f',p:t.path}];
+const TILE='https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png';
+function loadImg(u){return new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';const k=setTimeout(()=>r(null),8000);i.onload=()=>{clearTimeout(k);r(i)};i.onerror=()=>{clearTimeout(k);r(null)};i.src=u})}
+async function mapBack(g,t,W,MH){
+ const Z=z=>256*2**z,mx=(lon,z)=>(lon+180)/360*Z(z),my=(lat,z)=>{const q=Math.sin(lat*rad);return(.5-Math.log((1+q)/(1-q))/(4*Math.PI))*Z(z)};
+ const la=t.path.map(p=>p[0]),lo=t.path.map(p=>p[1]),a=Math.min(...la),b=Math.max(...la),c=Math.min(...lo),d=Math.max(...lo);
+ let z=16;while(z>9&&(mx(d,z)-mx(c,z)>W-220||my(a,z)-my(b,z)>MH-200))z--;
+ const ox=(mx(c,z)+mx(d,z))/2-W/2,oy=(my(a,z)+my(b,z))/2-MH/2;
+ const jobs=[];for(let x=Math.floor(ox/256);x<=Math.floor((ox+W)/256);x++)for(let y=Math.floor(oy/256);y<=Math.floor((oy+MH)/256);y++)jobs.push(loadImg(TILE.replace('{s}','abcd'[(x+y)&3]).replace('{z}',z).replace('{x}',x).replace('{y}',y)).then(i=>[i,x,y]));
+ const tiles=await Promise.all(jobs);
+ g.save();g.beginPath();g.roundRect(0,0,W,MH+64,[64,64,0,0]);g.clip();g.fillStyle='#f2efe9';g.fillRect(0,0,W,MH);
+ let ok=0;tiles.forEach(([i,x,y])=>{if(i){g.drawImage(i,x*256-ox,y*256-oy,256,256);ok++}});g.restore();
+ return {f:p=>[mx(p[1],z)-ox,my(p[0],z)-oy],ok:ok>0};
+}
+let drawTok=0;
+async function drawSticker(t){
+ const tok=++drawTok,cv=$('stk'),g=cv.getContext('2d'),W=1080,H=1080,isMap=sty==='map';
+ let f,MH=680,note='';
+ if(isMap){const off=document.createElement('canvas');off.width=W;off.height=H;const og=off.getContext('2d');const m=await mapBack(og,t,W,MH);if(tok!==drawTok)return;f=m.f;if(!m.ok)note='Street tiles could not load here, so the map is blank.';
+  g.clearRect(0,0,W,H);g.fillStyle='#ffffff';g.beginPath();g.roundRect(0,0,W,H,64);g.fill();g.drawImage(off,0,0);g.fillStyle='#0000000f';g.fillRect(0,MH,W,2)}
+ else{g.clearRect(0,0,W,H);f=proj(t.path,140,150,800,520)}
+ $('dmsg').textContent=note||'If saving isn\'t offered here, right-click or long-press the image to save it.';
+ const dark=!isMap&&sty!=='light',fg=dark?'#ffffff':'#17161c',mut=dark?'#b9b4c4':'#5e5b66';
+ if(!isMap&&sty!=='clear'){g.fillStyle=dark?'#141219':'#fbfaf7';g.beginPath();g.roundRect(0,0,W,H,64);g.fill()}
+ const pts=t.path.map(f),segs=t.segs||[{c:'#e2231a',p:t.path}];
  g.lineCap=g.lineJoin='round';
  const stroke=(p,c,w,dash)=>{g.setLineDash(dash||[]);g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.map(f).forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.setLineDash([])};
- segs.forEach(s=>stroke(s.p,sty==='clear'?'#0009':(dark?'#141219':'#fbfaf7'),s.c?32:14));
- segs.forEach(s=>s.c?stroke(s.p,s.c,20):stroke(s.p,mut,6,[2,16]));
+ const casing=isMap?'#ffffff':sty==='clear'?'#0009':(dark?'#141219':'#fbfaf7');
+ segs.forEach(s=>stroke(s.p,casing,s.c?32:14));
+ segs.forEach(s=>s.c?stroke(s.p,s.c,20):stroke(s.p,isMap?'#4a4a4a':mut,6,[2,16]));
  const n=pts.length;
- if(n){[[pts[0],fg],[pts[n-1],'#ff5a1f']].forEach(([[x,y],c])=>{g.fillStyle=c;g.strokeStyle=dark||sty==='clear'?'#141219':'#fff';g.lineWidth=8;g.beginPath();g.arc(x,y,20,0,7);g.fill();g.stroke()})}
+ if(n){[[pts[0],isMap?'#2e9e46':fg],[pts[n-1],isMap?'#e2231a':'#ff5a1f']].forEach(([[x,y],c])=>{g.fillStyle=c;g.strokeStyle=isMap||!dark&&sty!=='clear'?'#fff':'#141219';g.lineWidth=8;g.beginPath();g.arc(x,y,22,0,7);g.fill();g.stroke()})}
  const tx=(s,x,y,font,c,al)=>{g.font=font;g.fillStyle=c;g.textAlign=al||'left';if(sty==='clear'){g.lineWidth=10;g.strokeStyle='#000a';g.strokeText(s,x,y)}g.fillText(s,x,y)};
- tx(new Date(t.ts).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}).toUpperCase(),80,104,'600 34px Inter',mut);
  const fit=(s,max,font)=>{g.font=font;while(g.measureText(s).width>max&&s.length>4)s=s.slice(0,-2);return s};
- const ttl=fit((t.from||'Start')+' → '+(t.to||'End'),920,'800 52px Archivo');tx(ttl,80,770,'800 52px Archivo',fg);
+ const date=new Date(t.ts).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
+ const Y=isMap?{d:742,t:808,v:912,l:956,c:990}:{d:104,t:770,v:890,l:940,c:980};
+ tx(date,80,Y.d,'600 30px Inter',mut);
+ tx(fit((t.from||'Start')+' → '+(t.to||'End'),920,'800 52px Archivo'),80,Y.t,'800 52px Archivo',fg);
  const stats=[[t.km.toFixed(1),'km'],[fmtMin(t.min),'time'],[String(t.legs.length),t.legs.length===1?'line':'lines']];
- let sx=80;stats.forEach(([v,l])=>{tx(v,sx,890,'800 92px Archivo',fg);tx(l,sx,940,'500 32px Inter',mut);g.font='800 92px Archivo';sx+=g.measureText(v).width+80});
- let cx=80;t.legs.slice(0,6).forEach(l=>{const s=l.m?'Bus '+l.n:l.n.replace(' Line','');g.font='700 28px Inter';const w=g.measureText(s).width+36;if(cx+w>1000)return;g.fillStyle=l.c;g.beginPath();g.roundRect(cx,980,w,50,25);g.fill();g.fillStyle=lightC(l.c)?'#17161c':'#fff';g.textAlign='left';g.fillText(s,cx+18,1015);cx+=w+12});
- tx('DELHI TRANSIT',W-80,104,'800 30px Archivo','#ff5a1f','right');
+ const vf=isMap?'800 80px Archivo':'800 92px Archivo';
+ let sx=80;stats.forEach(([v,l])=>{tx(v,sx,Y.v,vf,fg);tx(l,sx,Y.l,'500 30px Inter',mut);g.font=vf;sx+=g.measureText(v).width+80});
+ let cx=80;t.legs.slice(0,6).forEach(l=>{const s=l.m?'Bus '+l.n:l.n.replace(' Line','');g.font='700 28px Inter';const w=g.measureText(s).width+36;if(cx+w>1000)return;g.fillStyle=l.c;g.beginPath();g.roundRect(cx,Y.c,w,50,25);g.fill();g.fillStyle=lightC(l.c)?'#17161c':'#fff';g.textAlign='left';g.fillText(s,cx+18,Y.c+35);cx+=w+12});
+ if(isMap){g.font='800 28px Archivo';const w=g.measureText('DELHI TRANSIT').width+40;g.fillStyle='#ffffffe6';g.beginPath();g.roundRect(W-60-w,48,w,52,26);g.fill();tx('DELHI TRANSIT',W-80,84,'800 28px Archivo','#e2231a','right');g.font='500 18px Inter';g.fillStyle='#5e5b66';g.textAlign='right';g.fillText('© OpenStreetMap contributors © CARTO',W-40,MH-14)}
+ else tx('DELHI TRANSIT',W-80,104,'800 30px Archivo','#ff5a1f','right');
 }
 function openSticker(t){cur=t;$('dt').textContent=t.src==='preview'?'Sticker preview':'Your sticker';$('del').hidden=t.src==='preview';drawSticker(t);$('dlg').showModal()}
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{sty=b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawSticker(cur)});
 $('cl').onclick=()=>$('dlg').close();
 $('del').onclick=()=>{if($('del').dataset.c){delete $('del').dataset.c;$('del').textContent='Delete trip';delTrip(cur);$('dlg').close()}else{$('del').dataset.c=1;$('del').textContent='Tap again to delete'}};
 $('dlg').addEventListener('close',()=>{delete $('del').dataset.c;$('del').textContent='Delete trip'});
-$('dl').onclick=async()=>{const cv=$('stk');const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const name='delhi-trip-'+(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date(cur.ts))+'.png';
+$('dl').onclick=async()=>{const cv=$('stk');let blob;try{blob=await new Promise(r=>cv.toBlob(r,'image/png'))}catch(e){$('dmsg').textContent='This sticker style can\'t be saved here. Try another style.';return}if(!blob)return;const name='delhi-trip-'+(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date(cur.ts))+'.png';
  try{const d=window.claude&&await claude.use('downloads');if(d){await d.save({filename:name,data:blob});$('dmsg').textContent='Saved '+name+'.';return}}catch(e){if(e&&e.code==='declined'){$('dmsg').textContent='Save cancelled.';return}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();$('dmsg').textContent='Downloading '+name+'.'}catch(e){$('dmsg').textContent='Saving is blocked here: right-click or long-press the image to save it.'}};
 
@@ -318,7 +341,7 @@ $('dl').onclick=async()=>{const cv=$('stk');const blob=await new Promise(r=>cv.t
 let watch=null,track=[],t0=0,tick=null;
 function lvShow(){const m=pathLen(track);$('lv-d').textContent=(m/1000).toFixed(2)+' km';const s=Math.round((Date.now()-t0)/1000);$('lv-t').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')+' · '+(watch!==null?'recording, '+track.length+' points':'stopped')}
 $('lv-go').onclick=()=>{if(!navigator.geolocation){$('lv-msg').textContent='This browser has no GPS access.';return}
- track=[];t0=Date.now();planL.clearLayers();const line=L.polyline([],{color:'#ff5a1f',weight:6}).addTo(planL);
+ track=[];t0=Date.now();planL.clearLayers();const line=L.polyline([],{color:'#e2231a',weight:6}).addTo(planL);
  watch=navigator.geolocation.watchPosition(p=>{if(p.coords.accuracy>60)return;track.push([p.coords.latitude,p.coords.longitude,p.timestamp]);line.addLatLng([p.coords.latitude,p.coords.longitude]);if(track.length===1)map.setView([p.coords.latitude,p.coords.longitude],15);lvShow()},
   e=>{$('lv-msg').innerHTML=e.code===1?'<b>Location was blocked.</b> Claude\'s viewer doesn\'t allow GPS, so live recording will work once this app runs on its own web address. Until then, import a GPX file from a GPS logger app below.':'GPS error: '+esc(e.message);stopRec()},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
  $('lv-go').disabled=true;$('lv-stop').disabled=false;tick=setInterval(lvShow,1000);lvShow()};
