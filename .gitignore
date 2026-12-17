@@ -1,0 +1,4 @@
+gtfs/
+*.zip
+__MACOSX/
+.DS_Store
