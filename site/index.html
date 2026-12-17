@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f4f0,#121117);--panel:light-dark(#ffffff,#1b1a22);--ink:light-dark(#17161c,#f2f0f5);--mut:light-dark(#5e5b66,#a19dab);--line:light-dark(#e4e0d8,#2c2a35);--acc:#ff5a1f;--map:#f2efe9}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#f6f4f0,#121117);--panel:light-dark(#ffffff,#1b1a22);--ink:light-dark(#17161c,#f2f0f5);--mut:light-dark(#5e5b66,#a19dab);--line:light-dark(#e4e0d8,#2c2a35);--acc:#ff5a1f;--map:#f2efe9}
+.osm{filter:saturate(.5) contrast(.92) brightness(1.06)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
@@ -134,7 +134,7 @@ let D,S,RT,board,grid,names,mode='both',from=null,to=null,plan=null,trips=[],sto
 /* map */
 const map=L.map('map',{preferCanvas:true,zoomControl:true,attributionControl:true}).setView([28.62,77.15],11);
 map.attributionControl.setPrefix('').addAttribution('Data: DMRC GTFS, DTC/DIMTS GTFS');
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'osm',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 const planL=L.layerGroup().addTo(map),pinL=L.layerGroup().addTo(map);
 
 /* tabs */
@@ -157,7 +157,7 @@ function init(){
  names=[...g.values()];
  // draw network
  
- RT.filter(r=>r.m===0).sort((a,b)=>b.s.length-a.s.length).forEach(r=>{L.polyline(r.g&&r.g.length?r.g:r.s.map(i=>[S[i][1],S[i][2]]),{color:r.c,weight:3,opacity:.45,interactive:false}).addTo(map)});
+ RT.filter(r=>r.m===0).sort((a,b)=>b.s.length-a.s.length).forEach(r=>{L.polyline(r.g&&r.g.length?r.g:r.s.map(i=>[S[i][1],S[i][2]]),{color:r.c,weight:3,opacity:.5,interactive:false}).addTo(map)});
  S.forEach((s,i)=>{if(s[3]===0)L.circleMarker([s[1],s[2]],{radius:2.5,color:'#666',weight:1,fillColor:'#fff',fillOpacity:.9}).bindTooltip(s[0]).addTo(map)});
  $('load').hidden=true;
 }
@@ -240,7 +240,7 @@ function legHTML(l){
 function drawPlan(){
  planL.clearLayers();
  if(!plan){$('res').innerHTML='<p class="note">No route found within walking distance of these points. Try another mode or a nearby stop.</p>';return}
- plan.legs.forEach(l=>{const o=l.k==='walk'?{color:'#444',weight:3,dashArray:'2 7',opacity:.9}:{color:l.c,weight:7,opacity:1};L.polyline(l.path,{color:'#fff',weight:(o.weight+5),opacity:1}).addTo(planL);L.polyline(l.path,o).addTo(planL)});
+ plan.legs.forEach(l=>{const o=l.k==='walk'?{color:'#444',weight:4,dashArray:'2 8',opacity:.9}:{color:'#e2231a',weight:7,opacity:1};L.polyline(l.path,{color:'#fff',weight:(o.weight+5),opacity:1}).addTo(planL);L.polyline(l.path,o).addTo(planL)});
  map.fitBounds(L.latLngBounds(plan.path),{padding:[30,30]});
  const rides=plan.legs.filter(l=>l.k==='ride');
  $('res').innerHTML=`<div class="sum"><div><b>${fmtMin(plan.min)}</b><span>door to door</span></div><div><b>${(plan.m/1000).toFixed(1)}</b><span>km</span></div><div><b>${Math.max(rides.length-1,0)}</b><span>transfer${rides.length===2?'':'s'}</span></div></div>
@@ -284,17 +284,17 @@ function proj(path,x,y,w,h){const la=path.map(p=>p[0]),lo=path.map(p=>p[1]);cons
 function mini(cv,t){const g=cv.getContext('2d');g.fillStyle='#f2efe9';g.fillRect(0,0,128,128);if(t.path.length<2)return;const f=proj(t.path,16,16,96,96);g.lineWidth=6;g.lineCap=g.lineJoin='round';g.strokeStyle='#e2231a';g.beginPath();t.path.forEach((p,i)=>{const [x,y]=f(p);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
 
 /* sticker */
-const TILE='https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png';
+const TILE='https://tile.openstreetmap.org/{z}/{x}/{y}.png',TF='saturate(.5) contrast(.92) brightness(1.06)';
 function loadImg(u){return new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';const k=setTimeout(()=>r(null),8000);i.onload=()=>{clearTimeout(k);r(i)};i.onerror=()=>{clearTimeout(k);r(null)};i.src=u})}
 async function mapBack(g,t,W,MH){
- const Z=z=>256*2**z,mx=(lon,z)=>(lon+180)/360*Z(z),my=(lat,z)=>{const q=Math.sin(lat*rad);return(.5-Math.log((1+q)/(1-q))/(4*Math.PI))*Z(z)};
+ const Z=z=>512*2**z,mx=(lon,z)=>(lon+180)/360*Z(z),my=(lat,z)=>{const q=Math.sin(lat*rad);return(.5-Math.log((1+q)/(1-q))/(4*Math.PI))*Z(z)};
  const la=t.path.map(p=>p[0]),lo=t.path.map(p=>p[1]),a=Math.min(...la),b=Math.max(...la),c=Math.min(...lo),d=Math.max(...lo);
  let z=16;while(z>9&&(mx(d,z)-mx(c,z)>W-220||my(a,z)-my(b,z)>MH-200))z--;
  const ox=(mx(c,z)+mx(d,z))/2-W/2,oy=(my(a,z)+my(b,z))/2-MH/2;
- const jobs=[];for(let x=Math.floor(ox/256);x<=Math.floor((ox+W)/256);x++)for(let y=Math.floor(oy/256);y<=Math.floor((oy+MH)/256);y++)jobs.push(loadImg(TILE.replace('{s}','abcd'[(x+y)&3]).replace('{z}',z).replace('{x}',x).replace('{y}',y)).then(i=>[i,x,y]));
+ const jobs=[];for(let x=Math.floor(ox/512);x<=Math.floor((ox+W)/512);x++)for(let y=Math.floor(oy/512);y<=Math.floor((oy+MH)/512);y++)jobs.push(loadImg(TILE.replace('{z}',z).replace('{x}',x).replace('{y}',y)).then(i=>[i,x,y]));
  const tiles=await Promise.all(jobs);
  g.save();g.beginPath();g.roundRect(0,0,W,MH+64,[64,64,0,0]);g.clip();g.fillStyle='#f2efe9';g.fillRect(0,0,W,MH);
- let ok=0;tiles.forEach(([i,x,y])=>{if(i){g.drawImage(i,x*256-ox,y*256-oy,256,256);ok++}});g.restore();
+ g.filter=TF;let ok=0;tiles.forEach(([i,x,y])=>{if(i){g.drawImage(i,x*512-ox,y*512-oy,512,512);ok++}});g.restore();
  return {f:p=>[mx(p[1],z)-ox,my(p[0],z)-oy],ok:ok>0};
 }
 let drawTok=0;
@@ -307,7 +307,7 @@ async function drawSticker(t){
  $('dmsg').textContent=note||'If saving isn\'t offered here, right-click or long-press the image to save it.';
  const dark=!isMap&&sty!=='light',fg=dark?'#ffffff':'#17161c',mut=dark?'#b9b4c4':'#5e5b66';
  if(!isMap&&sty!=='clear'){g.fillStyle=dark?'#141219':'#fbfaf7';g.beginPath();g.roundRect(0,0,W,H,64);g.fill()}
- const pts=t.path.map(f),segs=t.segs||[{c:'#e2231a',p:t.path}];
+ const pts=t.path.map(f),segs=(t.segs||[{c:'#e2231a',p:t.path}]).map(x=>isMap&&x.c?{...x,c:'#e2231a'}:x);
  g.lineCap=g.lineJoin='round';
  const stroke=(p,c,w,dash)=>{g.setLineDash(dash||[]);g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.map(f).forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.setLineDash([])};
  const casing=isMap?'#ffffff':sty==='clear'?'#0009':(dark?'#141219':'#fbfaf7');
@@ -325,7 +325,7 @@ async function drawSticker(t){
  const vf=isMap?'800 80px Archivo':'800 92px Archivo';
  let sx=80;stats.forEach(([v,l])=>{tx(v,sx,Y.v,vf,fg);tx(l,sx,Y.l,'500 30px Inter',mut);g.font=vf;sx+=g.measureText(v).width+80});
  let cx=80;t.legs.slice(0,6).forEach(l=>{const s=l.m?'Bus '+l.n:l.n.replace(' Line','');g.font='700 28px Inter';const w=g.measureText(s).width+36;if(cx+w>1000)return;g.fillStyle=l.c;g.beginPath();g.roundRect(cx,Y.c,w,50,25);g.fill();g.fillStyle=lightC(l.c)?'#17161c':'#fff';g.textAlign='left';g.fillText(s,cx+18,Y.c+35);cx+=w+12});
- if(isMap){g.font='800 28px Archivo';const w=g.measureText('DELHI TRANSIT').width+40;g.fillStyle='#ffffffe6';g.beginPath();g.roundRect(W-60-w,48,w,52,26);g.fill();tx('DELHI TRANSIT',W-80,84,'800 28px Archivo','#e2231a','right');g.font='500 18px Inter';g.fillStyle='#5e5b66';g.textAlign='right';g.fillText('© OpenStreetMap contributors © CARTO',W-40,MH-14)}
+ if(isMap){g.font='800 28px Archivo';const w=g.measureText('DELHI TRANSIT').width+40;g.fillStyle='#ffffffe6';g.beginPath();g.roundRect(W-60-w,48,w,52,26);g.fill();tx('DELHI TRANSIT',W-80,84,'800 28px Archivo','#e2231a','right');g.font='500 18px Inter';g.fillStyle='#5e5b66';g.textAlign='right';g.fillText('© OpenStreetMap contributors',W-40,MH-14)}
  else tx('DELHI TRANSIT',W-80,104,'800 30px Archivo','#ff5a1f','right');
 }
 function openSticker(t){cur=t;$('dt').textContent=t.src==='preview'?'Sticker preview':'Your sticker';$('del').hidden=t.src==='preview';drawSticker(t);$('dlg').showModal()}
