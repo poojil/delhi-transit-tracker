@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light;--bg:light-dark(#f6f4f0,#121117);--panel:light-dark(#ffffff,#1b1a22);--ink:light-dark(#17161c,#f2f0f5);--mut:light-dark(#5e5b66,#a19dab);--line:light-dark(#e4e0d8,#2c2a35);--acc:#ff5a1f;--map:#f2efe9}
 .osm{filter:saturate(.5) contrast(.92) brightness(1.06)}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 420px;height:100vh;height:100dvh}
@@ -293,7 +293,7 @@ async function mapBack(g,t,W,MH){
  const ox=(mx(c,z)+mx(d,z))/2-W/2,oy=(my(a,z)+my(b,z))/2-MH/2;
  const jobs=[];for(let x=Math.floor(ox/512);x<=Math.floor((ox+W)/512);x++)for(let y=Math.floor(oy/512);y<=Math.floor((oy+MH)/512);y++)jobs.push(loadImg(TILE.replace('{z}',z).replace('{x}',x).replace('{y}',y)).then(i=>[i,x,y]));
  const tiles=await Promise.all(jobs);
- g.save();g.beginPath();g.roundRect(0,0,W,MH+64,[64,64,0,0]);g.clip();g.fillStyle='#f2efe9';g.fillRect(0,0,W,MH);
+ g.save();g.beginPath();g.roundRect(0,0,W,MH,[64,64,0,0]);g.clip();g.fillStyle='#f2efe9';g.fillRect(0,0,W,MH);
  g.filter=TF;let ok=0;tiles.forEach(([i,x,y])=>{if(i){g.drawImage(i,x*512-ox,y*512-oy,512,512);ok++}});g.restore();
  return {f:p=>[mx(p[1],z)-ox,my(p[0],z)-oy],ok:ok>0};
 }
